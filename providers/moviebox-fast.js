@@ -1,4 +1,4 @@
-// MovieBox Fast v1.4.0 — Ultra-fast unified single-section Nuvio plugin (English-first, 2-hop waterfall)
+// MovieBox Fast v1.4.1 — Ultra-fast unified single-section Nuvio plugin (English-first, 2-hop waterfall)
 // Universal ES5 + Promise chains: compatible with NuvioMobile QuickJS, NuvioTV timerless QuickJS,
 // NuvioTVSmart (LG webOS 5+/6+, Samsung Tizen 5.5 Node 4.4.3 / 6+), and NuvioDesktop.
 //   Step 1: VidRock API (Astra + Lyra only; Nova skipped) -> parse ALL variants from Astra's <1KB master.m3u8

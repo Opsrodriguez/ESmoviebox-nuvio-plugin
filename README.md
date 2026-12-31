@@ -1,6 +1,6 @@
 # MovieBox Fast — Unified Nuvio Plugin (English-First)
 
-Version **1.4.0** — Zero-server, **one-link**, **single-section** local plugin for **Nuvio** (`NuvioMobile`, `NuvioTV`, `NuvioTVSmart` webOS 5+/Tizen 5.5+, and `NuvioDesktop`).
+Version **1.4.1** — Zero-server, **one-link**, **single-section** local plugin for **Nuvio** (`NuvioMobile`, `NuvioTV`, `NuvioTVSmart` webOS 5+/Tizen 5.5+, and `NuvioDesktop`).
 Runs directly on your device using your own residential IP — no terminal, no PC server, no cloud hosting limits, **$0 forever**.
 
 > **⚠️ Beta Notice**
@@ -17,12 +17,9 @@ Runs directly on your device using your own residential IP — no terminal, no P
 2. Paste one of the links below and tap **Add** / **Refresh**:
    - **Direct manifest link:**
      ```text
-     https://raw.githubusercontent.com/Boss17536/moviebox-nuvio-plugin/main/manifest.json
+     https://raw.githubusercontent.com/Opsrodriguez/ESmoviebox-nuvio-plugin/main/manifest.json
      ```
-   - **Repo base link (if your Nuvio version asks for the repo root):**
-     ```text
-     https://raw.githubusercontent.com/Boss17536/moviebox-nuvio-plugin/refs/heads/main
-     ```
+   - Do not use the GitHub repository page or a link without `manifest.json`; use one of the raw URLs above.
 3. You get **one single section (`MovieBox Fast`)** that resolves **3–4 quality streams** (`1080p`, `720p`, `Lyra 720p` backup, `360p`) in **2 HTTP calls** on typical hits and keeps `#1` strictly at the top.
 
 ## What Changed in v1.4.0

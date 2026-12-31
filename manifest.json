@@ -1,4 +1,5 @@
 {
+  "manifestVersion": 1,
   "id": "moviebox-fast",
   "name": "MovieBox Fast",
   "version": "1.4.1",
@@ -13,6 +14,7 @@
       "filename": "providers/moviebox-fast.js",
       "enabled": true,
       "formats": ["mp4", "m3u8"],
+      "supportedFormats": ["mp4", "m3u8"],
       "logo": "https://www.google.com/s2/favicons?domain=vidora.ac&sz=128",
       "contentLanguage": ["en"]
     }

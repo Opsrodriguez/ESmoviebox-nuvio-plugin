@@ -1,4 +1,4 @@
-// Live test harness for MovieBox Fast v1.3.0 unified Nuvio plugin.
+// Live test harness for MovieBox Fast v1.4.1 unified Nuvio plugin.
 // Counts exact HTTP fetch() calls + serial-sum latency (worst-case mobile bridge),
 // verifies NuvioMobile UTF-16 sort keeps #1 at index 0, verifies VidRock 0x47 MPEG-TS 206,
 // tests strict timerless NuvioTV QuickJS mode, and unit-tests Steps 2 & 3 fallbacks.
