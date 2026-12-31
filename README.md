@@ -1,6 +1,6 @@
 # MovieBox Fast — Unified Nuvio Plugin (English-First)
 
-Version **1.4.1** — Zero-server, **one-link**, **single-section** local plugin for **Nuvio** (`NuvioMobile`, `NuvioTV`, `NuvioTVSmart` webOS 5+/Tizen 5.5+, and `NuvioDesktop`).
+Version **1.4.2** — Zero-server, **one-link**, **single-section** local plugin for **Nuvio** (`NuvioMobile`, `NuvioTV`, `NuvioTVSmart` webOS 5+/Tizen 5.5+, and `NuvioDesktop`).
 Runs directly on your device using your own residential IP — no terminal, no PC server, no cloud hosting limits, **$0 forever**.
 
 > **⚠️ Beta Notice**
