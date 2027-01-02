@@ -1,13 +1,13 @@
 {
   "id": "moviebox-fast",
   "name": "MovieBox Fast",
-  "version": "1.5.0",
+  "version": "1.5.1",
   "scrapers": [
     {
       "id": "moviebox-fast",
       "name": "MovieBox Fast",
       "description": "Ultra-fast parallel 4K/1080p plugin (BeamCube 4K + Punkflix 4K + VidRock Astra/Lyra HLS, English-first keyword guard, ES5 universal)",
-      "version": "1.5.0",
+      "version": "1.5.1",
       "author": "curatorofficial09-commits",
       "supportedTypes": ["movie", "tv"],
       "filename": "providers/moviebox-fast.js",

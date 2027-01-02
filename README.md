@@ -1,11 +1,13 @@
-# Hell-Fast — Unified Nuvio Plugin (v1.5.0, English-First)
+# Hell-Fast — Unified Nuvio Plugin (v1.5.1, English-First)
 
 Zero-server, **one-link**, **single-section** local plugin for **Nuvio** (`NuvioMobile`, `NuvioTV`, `NuvioTVSmart` webOS 5+/Tizen 5.5+, and `NuvioDesktop`).
 Runs directly on your device using your own residential IP — no terminal, no PC server, no cloud hosting limits, **$0 forever**.
 
 <sub>Forked from [Boss17536/moviebox-nuvio-plugin](https://github.com/Boss17536/moviebox-nuvio-plugin) (MIT License) with parallel **BeamCube 4K**, **Punkflix 4K**, and **VidRock** HLS support.</sub>
 
-> **Companion Rust Addon (Stremio + Nuvio):** Need full HLS/subtitle header proxying, RAM + SQLite WAL caching, and 4K/Anime support? Self-host [curatorofficial09-commits/Hell-Fast-addon](https://github.com/curatorofficial09-commits/Hell-Fast-addon) with one command.
+> **Want Even Faster Speed?** For faster stream lookups, full HLS/subtitle header proxying, RAM + SQLite WAL caching, and 4K/Anime support, use the self-hosted companion Rust addon: **[curatorofficial09-commits/Hell-Fast-addon](https://github.com/curatorofficial09-commits/Hell-Fast-addon)** (one-command install).
+>
+> **Network Speed Note:** 4K and high-bitrate streams can be slow or buffer depending on your internet speed (author's test connection was **400 Mbps**). On slower networks, choose a **1080p** or **720p** stream instead.
 
 ## Plugin Install Link (for Nuvio)
 
@@ -21,10 +23,13 @@ Runs directly on your device using your own residential IP — no terminal, no P
      ```
 3. You get **one single section (`MovieBox Fast`)** that resolves up to **9 ranked streams** (`4K > 1080p > 720p > 480p`) in parallel across **BeamCube 4K**, **Punkflix 4K**, and **VidRock Astra/Lyra**.
 
-## What Changed in v1.5.0
+## What Changed in v1.5.1
 
-- **Parallel 3-Provider Engine (`Promise.all`):** Queries **BeamCube 4K** (resolves TMDB→IMDb via `embed.beamcube.top/embed/...json` with no TMDB API key needed), **Punkflix 4K** (with `Referer`/`Origin: https://player.cinezo.live`), and **VidRock (`Astra` + `Lyra`)** simultaneously.
-- **Resolution-First Sort + Tie-Break:** Strictly orders `4K > 1080p > 720p > 480p`, breaking ties `BeamCube > Punkflix > BeamCube Mirror > VidRock`, capped at `MAX_RESULTS = 9` so single-digit prefixes (`1.`–`9.`) stay properly ordered under `NuvioMobile`'s UTF-16 sort.
+- **Synced Ranking with Addon v0.3.3:** Higher resolution first (`4K > 1080p > 720p > 480p`), then per-resolution priority order:
+  - **4K (`>=2160p`):** **BeamCube** (incl. `M1`/`M2` mirrors) → **Punkflix** (even when Punkflix reports English Dual-Audio and BeamCube reports Original)
+  - **1080p (`1080–2159p`):** **BeamCube** (incl. `M1`/`M2` mirrors) → **VidRock** → **Punkflix**
+  - **Anime:** English/Original dubs ranked ahead of Japanese audio
+- **Parallel 3-Provider Engine (`Promise.all`):** Queries **BeamCube 4K** (resolves TMDB→IMDb via `embed.beamcube.top/embed/...json` with no TMDB API key needed), **Punkflix 4K** (with `Referer`/`Origin: https://player.cinezo.live`), and **VidRock (`Astra` + `Lyra`)** simultaneously, capped at `MAX_RESULTS = 9` so single-digit prefixes (`1.`–`9.`) stay properly ordered under `NuvioMobile`'s UTF-16 sort.
 - **English-First Audio Guard (`ENGLISH_AUDIO_ONLY = true`):** Drops pure non-English dubs (Hindi, Tamil, Telugu, French, German, Spanish, etc.) while keeping English, Original, Unknown, Dual-Audio, and Japanese anime tracks.
 - **Universal ES5 + Timerless QuickJS:** Zero `let`/`const`/`=>`/`async`/`await`/backticks and zero `setTimeout` dependency. Precomputed AES-256-CTR S-box & key schedule (5.6× faster on cold TV CPUs). Works on `NuvioMobile`, `NuvioTV`, `NuvioTVSmart` (LG webOS 5+/6+, Samsung Tizen 5.5 Node 4.4.3 / 6+), and `NuvioDesktop`.
 

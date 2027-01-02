@@ -212,8 +212,38 @@ function mockJson(obj, status = 200) {
     if (spy4.calls.length !== 5) {
       throw new Error(`Unexpected HTTP call count! expected=5 got=${spy4.calls.length}`);
     }
-    if (out4.length !== 4 || out4[0].title.indexOf("BeamCube") === -1 || out4[1].title.indexOf("Punkflix Dual") === -1) {
-      throw new Error(`Expected BC 4K > PF 4K > BC M1 > VR 1080p EN, got: ${JSON.stringify(out4)}`);
+    if (out4.length !== 4 || out4[0].title.indexOf("BeamCube") === -1 || out4[1].title.indexOf("BeamCube M1") === -1 || out4[2].title.indexOf("Punkflix Dual") === -1 || out4[3].title.indexOf("VidRock Astra") === -1) {
+      throw new Error(`Expected 4K BC > BC M1 > PF Dual > 1080p VR Astra, got: ${JSON.stringify(out4)}`);
+    }
+
+    // Verify v0.3.3 parity: 4K BC/M1/M2 > PF Dual; 1080p BC/M1 > VR > PF Dual; English/Original before Japanese
+    const parity = p4.formatStreams([
+      { source: "Punkflix Dual", url: "https://cdn.example.com/pf4k.m3u8", fmt: "HLS", isMp4: false, height: 2160, lang: "English", speedTag: "HLS • 10ms", headers: {} },
+      { source: "BeamCube M2", url: "https://cdn.example.com/bcm2_4k.m3u8", fmt: "HLS", isMp4: false, height: 2160, lang: "Original", speedTag: "HLS • 10ms", headers: {} },
+      { source: "BeamCube M1", url: "https://cdn.example.com/bcm1_4k.m3u8", fmt: "HLS", isMp4: false, height: 2160, lang: "Original", speedTag: "HLS • 10ms", headers: {} },
+      { source: "BeamCube", url: "https://cdn.example.com/bc4k.m3u8", fmt: "HLS", isMp4: false, height: 2160, lang: "Original", speedTag: "HLS • 10ms", headers: {} },
+      { source: "Punkflix Dual", url: "https://cdn.example.com/pf1080.m3u8", fmt: "HLS", isMp4: false, height: 1080, lang: "English", speedTag: "HLS • 10ms", headers: {} },
+      { source: "VidRock Astra", url: "https://cdn.example.com/vr1080.m3u8", fmt: "HLS", isMp4: false, height: 1080, lang: "English", speedTag: "HLS • 10ms", headers: {} },
+      { source: "BeamCube M1", url: "https://cdn.example.com/bcm1_1080.m3u8", fmt: "HLS", isMp4: false, height: 1080, lang: "Original", speedTag: "HLS • 10ms", headers: {} },
+      { source: "BeamCube", url: "https://cdn.example.com/bc1080.m3u8", fmt: "HLS", isMp4: false, height: 1080, lang: "Original", speedTag: "HLS • 10ms", headers: {} },
+      { source: "VidRock Astra", url: "https://cdn.example.com/ja4k.m3u8", fmt: "HLS", isMp4: false, height: 2160, lang: "Japanese", speedTag: "HLS • 10ms", headers: {} }
+    ]);
+    assertMobileSortTop(parity, "Mode4-v033Parity");
+    const expectedOrder = [
+      "https://cdn.example.com/bc4k.m3u8",
+      "https://cdn.example.com/bcm1_4k.m3u8",
+      "https://cdn.example.com/bcm2_4k.m3u8",
+      "https://cdn.example.com/pf4k.m3u8",
+      "https://cdn.example.com/bc1080.m3u8",
+      "https://cdn.example.com/bcm1_1080.m3u8",
+      "https://cdn.example.com/vr1080.m3u8",
+      "https://cdn.example.com/pf1080.m3u8",
+      "https://cdn.example.com/ja4k.m3u8"
+    ];
+    for (let pi = 0; pi < expectedOrder.length; pi++) {
+      if (parity[pi].url !== expectedOrder[pi]) {
+        throw new Error(`v0.3.3 parity mismatch at index ${pi}: expected ${expectedOrder[pi]}, got ${parity[pi].url}`);
+      }
     }
 
     // Direct formatStreams assertions: pure Hindi/Tamil/French/German dropped;

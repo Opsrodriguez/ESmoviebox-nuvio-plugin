@@ -1,4 +1,4 @@
-// MovieBox Fast v1.4.0 — Ultra-fast unified single-section Nuvio plugin (English-first, 2-hop waterfall)
+// MovieBox Fast v1.5.1 — Ultra-fast unified single-section Nuvio plugin (English-first, parallel 4K/1080p)
 // Universal ES5 + Promise chains: compatible with NuvioMobile QuickJS, NuvioTV timerless QuickJS,
 // NuvioTVSmart (LG webOS 5+/6+, Samsung Tizen 5.5 Node 4.4.3 / 6+), and NuvioDesktop.
 //   Step 1: VidRock API (Astra + Lyra only; Nova skipped) -> parse ALL variants from Astra's <1KB master.m3u8
@@ -1026,6 +1026,51 @@ function tryMovysxFallback(idStr, tmdbIdNum, isTv, se, ep) {
 
 // ── Output Formatter (ASCII rank prefix keeps #1 at TOP under NuvioMobile UTF-16 sort) ──
 
+function isJapaneseAudio(s) {
+  var low = String((s && s.lang) || "").toLowerCase().replace(/^\s+|\s+$/g, "");
+  return (
+    low === "japanese" ||
+    low === "jap" ||
+    low === "jpn" ||
+    low === "ja" ||
+    low === "jp" ||
+    low.indexOf("japanese") !== -1
+  );
+}
+
+// Mirror addon v0.3.3 transitive per-resolution priority group:
+//   4K (>=2160p): BeamCube (incl. M1/M2 mirrors) -> Punkflix -> others
+//   1080p (1080..=2159): BeamCube (incl. M1/M2 mirrors) -> VidRock -> Punkflix -> others
+//   Below 1080p: keep existing tie-break order.
+function resolutionProviderGroup(height, source) {
+  var s = String(source || "");
+  var isBc = s === "BeamCube" || s.indexOf("BeamCube M") === 0;
+  var isPf = s.indexOf("Punkflix") === 0;
+  var isVr = s.indexOf("VidRock") === 0;
+  if (height >= 2160) {
+    if (isBc) return 1;
+    if (isPf) return 2;
+    return 3;
+  }
+  if (height >= 1080) {
+    if (isBc) return 1;
+    if (isVr) return 2;
+    if (isPf) return 3;
+    return 4;
+  }
+  return 0;
+}
+
+function beamCubeSubRank(source) {
+  var s = String(source || "");
+  if (s === "BeamCube") return 0;
+  if (s.indexOf("BeamCube M") === 0) {
+    var n = parseInt(s.slice(10), 10);
+    return isNaN(n) ? 9 : n;
+  }
+  return 0;
+}
+
 function providerTieRank(source) {
   var s = String(source || "");
   if (s === "BeamCube") return 4;
@@ -1037,10 +1082,24 @@ function providerTieRank(source) {
 
 function formatStreams(list) {
   var guarded = applyEnglishAudioGuard(list).slice();
-  // Higher resolution always comes first (4K > 1080p > 720p > 480p), then BC > PF > BC mirrors > VR.
+  // Mirror addon v0.3.3 ranking:
+  // non-Japanese before Japanese -> higher resolution first -> per-resolution provider group
+  // (4K: BC/M1/M2 > PF; 1080p: BC/M1/M2 > VR > PF) -> primary BeamCube before M1/M2 -> legacy tie-break.
   guarded.sort(function (a, b) {
-    var dh = (b.height || 0) - (a.height || 0);
-    if (dh !== 0) return dh;
+    var aJa = isJapaneseAudio(a) ? 1 : 0;
+    var bJa = isJapaneseAudio(b) ? 1 : 0;
+    if (aJa !== bJa) return aJa - bJa;
+    var ah = a.height || 0;
+    var bh = b.height || 0;
+    if (bh !== ah) return bh - ah;
+    var ag = resolutionProviderGroup(ah, a.source);
+    var bg = resolutionProviderGroup(bh, b.source);
+    if (ag !== bg) return ag - bg;
+    if (ag === 1) {
+      var am = beamCubeSubRank(a.source);
+      var bm = beamCubeSubRank(b.source);
+      if (am !== bm) return am - bm;
+    }
     return providerTieRank(b.source) - providerTieRank(a.source);
   });
   return guarded.slice(0, MAX_RESULTS).map(function (s, idx) {
