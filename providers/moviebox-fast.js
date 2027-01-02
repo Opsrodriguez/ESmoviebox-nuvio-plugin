@@ -10,6 +10,14 @@
 
 var UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/137.0.0.0 Safari/537.36";
 
+// BeamCube endpoints (4K/1080p H.264/AAC HLS + 7 mirrors, header-free ACAO: *)
+var BEAMCUBE_SITE = "https://embed.beamcube.top";
+var BEAMCUBE_MAX_MIRRORS = 2;
+
+// Punkflix endpoints (4K/1080p HLS, EN+HI multi-audio; requires Cinezo Referer header)
+var PUNKFLIX_SITE = "https://punkflix.net";
+var PUNKFLIX_REFERER = "https://player.cinezo.live";
+
 // VidRock endpoints (Astra + Lyra only; Nova skipped due to PNG/WebP header wrapper + Referer 403)
 var VIDROCK_SITE = "https://vidrock.net";
 
@@ -24,13 +32,18 @@ var MOVY_ORIGIN = "https://www.movy.sx";
 var MOVY_SHARDS = ["miami", "seattle"];
 
 // Tight per-hop budgets (applied when timers exist; OkHttp enforces native timeout on timerless NuvioTV)
+var BEAMCUBE_MS = 2500;
+var PUNKFLIX_MS = 2500;
 var VIDROCK_API_MS = 2500;
 var PLAYLIST_MS = 2000;
 var VIDORA_MS = 2800;
 var MOVY_MS = 2200;
-var MAX_RESULTS = 8;
+var MAX_RESULTS = 9; // single-digit 1..9 guarantees UTF-16 sort stability in NuvioMobile
 
-// Disabled dead fallbacks: Vidora serves atlantic.bz block slates; MovySX times out upstream.
+// Active fast parallel stack: BeamCube + Punkflix + VidRock (dead fallbacks off by default)
+var ENABLE_BEAMCUBE = true;
+var ENABLE_PUNKFLIX = true;
+var ENABLE_VIDROCK = true;
 var ENABLE_VIDORA = false;
 var ENABLE_MOVYSX = false;
 
@@ -511,7 +524,167 @@ function decryptMovysx(enc, seed, tmdbIdNum) {
   return utf8BytesToString(raw.slice(4));
 }
 
-// ── Step 1: VidRock Primary (2 HTTP calls on Astra hit; skips Lyra 232KB fetch unless Astra fails) ──
+// ── Step 1A: BeamCube Parallel Primary (tmdb -> imdb JSON -> 4K/1080p HLS + mirrors, zero Referer) ──
+
+function swapMirrorOrigin(primary, mirrorBase) {
+  var pm = String(primary || "").match(/^(https?:\/\/[^/?#]+)(\/.*)?$/i);
+  var mm = String(mirrorBase || "").trim().match(/^(https?:\/\/[^/?#]+)/i);
+  if (!pm || !mm) return "";
+  return mm[1] + (pm[2] || "");
+}
+
+function tryBeamCube(idStr, isTv, se, ep) {
+  var infoPath = isTv
+    ? "/embed/tv/" + encodeURIComponent(idStr) + "/" + se + "/" + ep + ".json"
+    : "/embed/movie/" + encodeURIComponent(idStr) + ".json";
+  var t0 = nowMs();
+
+  return withTimeout(
+    fetch(BEAMCUBE_SITE + infoPath, {
+      headers: { "User-Agent": UA, "Accept": "application/json" }
+    }).then(function (r) {
+      if (!r.ok) return null;
+      return r.json();
+    }),
+    BEAMCUBE_MS
+  ).then(function (info) {
+    var imdb = info && typeof info.imdb === "string" ? info.imdb.trim() : "";
+    if (!imdb || imdb.indexOf("tt") !== 0) return [];
+    var playUrl = isTv
+      ? BEAMCUBE_SITE + "/api/play?id=" + encodeURIComponent(imdb) + "&s=" + se + "&e=" + ep
+      : BEAMCUBE_SITE + "/api/play?id=" + encodeURIComponent(imdb);
+    return withTimeout(
+      fetch(playUrl, {
+        headers: { "User-Agent": UA, "Accept": "application/json" }
+      }).then(function (r) {
+        if (!r.ok) return null;
+        return r.json();
+      }),
+      BEAMCUBE_MS
+    ).then(function (payload) {
+      if (!payload || payload.outside === 1 || !Array.isArray(payload.sources) || !payload.sources.length) {
+        return [];
+      }
+      var ms = Math.round(nowMs() - t0);
+      var out = [];
+      var seen = {};
+      for (var i = 0; i < payload.sources.length; i++) {
+        var src = payload.sources[i];
+        var file = src && typeof src.file === "string" ? src.file.trim() : "";
+        if (!file || !isSafeHttpsUrl(file)) continue;
+        var h = src.height && src.height > 0 ? src.height : 1080;
+        var isMp4 = String(src.type || "").toLowerCase() !== "hls" && file.toLowerCase().indexOf(".m3u8") === -1;
+        var fmt = isMp4 ? "MP4" : "HLS";
+        if (!seen[file]) {
+          seen[file] = true;
+          out.push({
+            source: "BeamCube",
+            url: file,
+            fmt: fmt,
+            isMp4: isMp4,
+            height: h,
+            lang: "Original",
+            speedTag: fmt + " • " + ms + "ms",
+            headers: { "User-Agent": UA }
+          });
+        }
+        var also = Array.isArray(src.also) ? src.also : [];
+        var added = 0;
+        for (var m = 0; m < also.length && added < BEAMCUBE_MAX_MIRRORS; m++) {
+          var mu = swapMirrorOrigin(file, also[m]);
+          if (!mu || !isSafeHttpsUrl(mu) || seen[mu]) continue;
+          seen[mu] = true;
+          added++;
+          out.push({
+            source: "BeamCube M" + added,
+            url: mu,
+            fmt: fmt,
+            isMp4: isMp4,
+            height: h,
+            lang: "Original",
+            speedTag: fmt + " • Mirror " + added,
+            headers: { "User-Agent": UA }
+          });
+        }
+      }
+      return out;
+    });
+  }).catch(function () { return []; });
+}
+
+// ── Step 1B: Punkflix Parallel Primary (1-hop JSON -> 4K/1080p HLS, multi-audio EN+HI) ──
+
+function punkflixHeight(resStr) {
+  var m = String(resStr || "").toLowerCase().match(/^(\d+)x(\d+)$/);
+  if (!m) return 1080;
+  var w = parseInt(m[1], 10);
+  var h = parseInt(m[2], 10);
+  if (w >= 3200 || h >= 2000) return 2160;
+  if (w >= 1800 || h >= 1000) return 1080;
+  if (w >= 1200 || h >= 700) return 720;
+  if (w >= 600 || h >= 400) return 480;
+  return h > 0 ? h : 720;
+}
+
+function tryPunkflix(idStr, isTv, se, ep) {
+  var path = isTv
+    ? "/tv/" + encodeURIComponent(idStr) + "/" + se + "/" + ep + ".json"
+    : "/movie/" + encodeURIComponent(idStr) + ".json";
+  var referer = PUNKFLIX_REFERER + "/";
+  var t0 = nowMs();
+
+  return withTimeout(
+    fetch(PUNKFLIX_SITE + path, {
+      headers: {
+        "User-Agent": UA,
+        "Accept": "application/json",
+        "Referer": referer,
+        "Origin": PUNKFLIX_REFERER
+      }
+    }).then(function (r) {
+      if (!r.ok) return null;
+      return r.json();
+    }),
+    PUNKFLIX_MS
+  ).then(function (payload) {
+    if (!payload || !payload.stream) return [];
+    var u = String(payload.stream.hls || payload.stream.original || "").trim();
+    if (!u || !isSafeHttpsUrl(u)) return [];
+    var ms = Math.round(nowMs() - t0);
+    var isMp4 = u.toLowerCase().indexOf(".m3u8") === -1;
+    var height = payload.quality ? punkflixHeight(payload.quality.resolution) : 1080;
+
+    var tracks = Array.isArray(payload.audio) ? payload.audio : [];
+    var hasEn = false;
+    var hasHi = false;
+    var otherLang = "";
+    for (var i = 0; i < tracks.length; i++) {
+      var l = String((tracks[i] && tracks[i].language) || "").toLowerCase();
+      if (l === "en" || l === "eng" || l === "english") hasEn = true;
+      else if (l === "hi" || l === "hin" || l === "hindi") hasHi = true;
+      else if (l && l !== "und" && !otherLang) otherLang = l;
+    }
+    var lang = hasEn ? "English" : (hasHi ? "Hindi" : (otherLang ? normalizeLang(otherLang) : "Original"));
+    var srcLabel = (hasEn && hasHi) ? "Punkflix Dual" : "Punkflix";
+
+    return [{
+      source: srcLabel,
+      url: u,
+      fmt: isMp4 ? "MP4" : "HLS",
+      isMp4: isMp4,
+      height: height,
+      lang: lang,
+      speedTag: (isMp4 ? "MP4" : "HLS") + " • " + ms + "ms",
+      headers: {
+        "User-Agent": UA,
+        "Referer": referer,
+        "Origin": PUNKFLIX_REFERER
+      }
+    }];
+  }).catch(function () { return []; });
+}
+
+// ── Step 1C: VidRock Primary (2 HTTP calls on Astra hit; skips Lyra 232KB fetch unless Astra fails) ──
 
 function fetchPlaylistMeta(url) {
   var t0 = nowMs();
@@ -853,11 +1026,22 @@ function tryMovysxFallback(idStr, tmdbIdNum, isTv, se, ep) {
 
 // ── Output Formatter (ASCII rank prefix keeps #1 at TOP under NuvioMobile UTF-16 sort) ──
 
+function providerTieRank(source) {
+  var s = String(source || "");
+  if (s === "BeamCube") return 4;
+  if (s.indexOf("Punkflix") === 0) return 3;
+  if (s.indexOf("BeamCube M") === 0) return 2;
+  if (s.indexOf("VidRock") === 0) return 1;
+  return 0;
+}
+
 function formatStreams(list) {
   var guarded = applyEnglishAudioGuard(list).slice();
-  // Higher resolution always comes first (2160p > 1080p > 720p > 480p)
+  // Higher resolution always comes first (4K > 1080p > 720p > 480p), then BC > PF > BC mirrors > VR.
   guarded.sort(function (a, b) {
-    return (b.height || 0) - (a.height || 0);
+    var dh = (b.height || 0) - (a.height || 0);
+    if (dh !== 0) return dh;
+    return providerTieRank(b.source) - providerTieRank(a.source);
   });
   return guarded.slice(0, MAX_RESULTS).map(function (s, idx) {
     var rank = idx + 1;
@@ -886,9 +1070,25 @@ function getStreams(tmdbId, mediaType, season, episode) {
   var se = season != null ? Number(season) : 1;
   var ep = episode != null ? Number(episode) : 1;
 
-  // Active provider: VidRock (dead Vidora/MovySX fallbacks disabled by default)
-  return tryVidrock(idStr, isTv, se, ep).then(function (vr) {
-    if (vr && vr.length) return formatStreams(vr);
+  // Run BeamCube + Punkflix + VidRock in parallel for complete 4K/1080p coverage in ~0.5-1.0s.
+  var tasks = [
+    ENABLE_BEAMCUBE ? tryBeamCube(idStr, isTv, se, ep) : Promise.resolve([]),
+    ENABLE_PUNKFLIX ? tryPunkflix(idStr, isTv, se, ep) : Promise.resolve([]),
+    ENABLE_VIDROCK ? tryVidrock(idStr, isTv, se, ep) : Promise.resolve([])
+  ];
+  return Promise.all(tasks).then(function (parts) {
+    var merged = [];
+    var seenUrl = {};
+    for (var i = 0; i < parts.length; i++) {
+      var arr = parts[i] || [];
+      for (var j = 0; j < arr.length; j++) {
+        var it = arr[j];
+        if (!it || !it.url || seenUrl[it.url]) continue;
+        seenUrl[it.url] = true;
+        merged.push(it);
+      }
+    }
+    if (merged.length) return formatStreams(merged);
     if (!ENABLE_VIDORA && !ENABLE_MOVYSX) return [];
     var step2 = ENABLE_VIDORA ? tryVidoraPrism(idStr, isTv, se, ep) : Promise.resolve([]);
     return step2.then(function (vd) {

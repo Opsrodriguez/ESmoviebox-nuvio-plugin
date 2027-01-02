@@ -160,16 +160,16 @@ function mockJson(obj, status = 200) {
     console.log(`=== [no-timers] ${t.label} => ${streams.length} streams | calls=${spy.calls.length} | wall=${wallMs}ms | serialSum=${serialMs}ms | #1: ${streams[0].name} ===`);
   }
 
-  // Mode 3: Dead fallbacks disabled (Vidora & MovySX skipped on VidRock miss -> 1 HTTP call max)
+  // Mode 3: Dead fallbacks disabled (Vidora & MovySX skipped when BC/PF/VR miss -> 3 HTTP calls max)
   console.log("\n--- MODE 3: Dead Fallbacks Disabled Unit Test ---");
   {
     const spy3 = makeSpyFetch(async (url) => {
-      if (url.includes("vidrock.net")) return mockJson({});
+      if (url.includes("vidrock.net") || url.includes("beamcube.top") || url.includes("punkflix.net")) return mockJson({});
       throw new Error("unexpected dead fallback call: " + url);
     });
     const p3 = loadInStrictSandbox(true, spy3.fn);
     const s3 = await p3.getStreams("99999", "movie", null, null);
-    if (spy3.calls.length !== 1 || s3.length !== 0) {
+    if (spy3.calls.length !== 3 || s3.length !== 0) {
       throw new Error(`Dead fallback guard failed: calls=${spy3.calls.length}, len=${s3.length}`);
     }
     console.log(`  PASS Mode 3 (dead Vidora/MovySX skipped): calls=${spy3.calls.length}, streams=0`);
@@ -186,6 +186,21 @@ function mockJson(obj, status = 200) {
           Lyra: { url: "https://cdn.example.com/lyra_hi.m3u8", language: "Hindi" }
         });
       }
+      if (url.includes("beamcube.top/embed/")) {
+        return mockJson({ available: true, imdb: "tt0012345" });
+      }
+      if (url.includes("beamcube.top/api/play")) {
+        return mockJson({
+          sources: [{ file: "https://v.corkfalcon.top/v/abc/master.m3u8", type: "hls", height: 2160, also: ["https://v.lumenpod.top"] }]
+        });
+      }
+      if (url.includes("punkflix.net/movie/")) {
+        return mockJson({
+          quality: { resolution: "3840x1600", video_codec: "h264" },
+          stream: { hls: "https://media.punkflix.net/s/abc/index.m3u8" },
+          audio: [{ language: "hin", default: true }, { language: "eng", default: false }]
+        });
+      }
       if (url.includes("master.m3u8")) {
         return { ok: true, status: 200, text: async () => mockMaster, json: async () => ({}) };
       }
@@ -194,11 +209,11 @@ function mockJson(obj, status = 200) {
     const p4 = loadInStrictSandbox(true, spy4.fn);
     const out4 = await p4.getStreams("12345", "movie", null, null);
     assertMobileSortTop(out4, "Mode4-EnglishGuard");
-    if (spy4.calls.length !== 2) {
-      throw new Error(`Audio guard added HTTP calls! expected=2 got=${spy4.calls.length}`);
+    if (spy4.calls.length !== 5) {
+      throw new Error(`Unexpected HTTP call count! expected=5 got=${spy4.calls.length}`);
     }
-    if (out4.length !== 1 || out4[0].language !== "English") {
-      throw new Error(`Expected only English stream, got: ${JSON.stringify(out4)}`);
+    if (out4.length !== 4 || out4[0].title.indexOf("BeamCube") === -1 || out4[1].title.indexOf("Punkflix Dual") === -1) {
+      throw new Error(`Expected BC 4K > PF 4K > BC M1 > VR 1080p EN, got: ${JSON.stringify(out4)}`);
     }
 
     // Direct formatStreams assertions: pure Hindi/Tamil/French/German dropped;
