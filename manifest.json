@@ -1,20 +1,20 @@
 {
   "id": "moviebox-fast",
-  "name": "MovieBox Fast",
-  "version": "1.5.1",
+  "name": "MovieBox Fast ES",
+  "version": "1.5.2",
   "scrapers": [
     {
       "id": "moviebox-fast",
-      "name": "MovieBox Fast",
-      "description": "Ultra-fast parallel 4K/1080p plugin (BeamCube 4K + Punkflix 4K + VidRock Astra/Lyra HLS, English-first keyword guard, ES5 universal)",
-      "version": "1.5.1",
-      "author": "curatorofficial09-commits",
+      "name": "MovieBox Fast ES",
+      "description": "Spanish-first streams when provider metadata identifies them, with existing language and quality fallbacks",
+      "version": "1.5.2",
+      "author": "Opsrodriguez",
       "supportedTypes": ["movie", "tv"],
       "filename": "providers/moviebox-fast.js",
       "enabled": true,
       "formats": ["mp4", "m3u8"],
       "logo": "https://www.google.com/s2/favicons?domain=embed.beamcube.top&sz=128",
-      "contentLanguage": ["en"]
+      "contentLanguage": ["es"]
     }
   ]
 }

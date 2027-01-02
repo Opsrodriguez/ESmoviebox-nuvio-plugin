@@ -1,4 +1,4 @@
-// MovieBox Fast v1.5.1 — Ultra-fast unified single-section Nuvio plugin (English-first, parallel 4K/1080p)
+// MovieBox Fast ES v1.5.2 — Spanish-first unified Nuvio plugin (parallel 4K/1080p)
 // Universal ES5 + Promise chains: compatible with NuvioMobile QuickJS, NuvioTV timerless QuickJS,
 // NuvioTVSmart (LG webOS 5+/6+, Samsung Tizen 5.5 Node 4.4.3 / 6+), and NuvioDesktop.
 //   Step 1: VidRock API (Astra + Lyra only; Nova skipped) -> parse ALL variants from Astra's <1KB master.m3u8
@@ -47,7 +47,7 @@ var ENABLE_VIDROCK = true;
 var ENABLE_VIDORA = false;
 var ENABLE_MOVYSX = false;
 
-// Non-English keyword audio guard (drops explicitly tagged non-English dubs; keeps English, Original, Unknown, Dual-Audio, Japanese)
+// Non-English keyword audio guard (keeps Spanish-tagged streams and prioritizes them when available)
 var ENGLISH_AUDIO_ONLY = true;
 
 var BANNED_AUDIO_TOKENS = {
@@ -56,7 +56,6 @@ var BANNED_AUDIO_TOKENS = {
   punjabi: 1, pan: 1, marathi: 1, mar: 1, gujarati: 1, guj: 1, urdu: 1, urd: 1,
   french: 1, fre: 1, fra: 1, vf: 1, vff: 1, truefrench: 1,
   german: 1, ger: 1, deu: 1, deutsch: 1,
-  spanish: 1, spa: 1, espanol: 1, latino: 1, castellano: 1,
   italian: 1, ita: 1, italiano: 1,
   portuguese: 1, por: 1, dublado: 1,
   russian: 1, rus: 1, turkish: 1, tur: 1, arabic: 1, ara: 1,
@@ -68,12 +67,39 @@ var BANNED_AUDIO_PHRASES = [
   " hindi dub ", " hindi dubbed ",
   " tamil dub ", " tamil dubbed ",
   " telugu dub ", " telugu dubbed ",
-  " french dub ", " german dub ", " spanish dub "
+  " french dub ", " german dub "
 ];
 var ENGLISH_AUDIO_TOKENS = { en: 1, eng: 1, english: 1 };
 var ENGLISH_AUDIO_PHRASES = [" eng dub ", " english dub ", " english audio "];
 
+function hasSpanishLabel(raw, includeCode) {
+  var normalized = String(raw || "").toLowerCase()
+    .replace(/ñ/g, "n")
+    .replace(/[áàä]/g, "a")
+    .replace(/[éèë]/g, "e")
+    .replace(/[íìï]/g, "i")
+    .replace(/[óòö]/g, "o")
+    .replace(/[úùü]/g, "u")
+    .replace(/[^a-z0-9]+/g, " ");
+  var labels = includeCode
+    ? ["es", "esp", "spa", "spanish", "espanol", "castellano", "castilian", "latino", "latina", "latam"]
+    : ["spanish", "espanol", "castellano", "castilian", "latino", "latina", "latam"];
+  var padded = " " + normalized + " ";
+  for (var i = 0; i < labels.length; i++) {
+    if (padded.indexOf(" " + labels[i] + " ") !== -1) return true;
+  }
+  return false;
+}
+
+function isSpanishAudio(s) {
+  if (!s) return false;
+  if (hasSpanishLabel(s.lang, true) || hasSpanishLabel(s.language, true)) return true;
+  return hasSpanishLabel(s.filename, false) ||
+    hasSpanishLabel(s.quality, false);
+}
+
 function classifyEnglishGuardStream(s) {
+  if (isSpanishAudio(s)) return "spanish";
   var fields = [
     s && s.lang,
     s && s.language,
@@ -115,7 +141,7 @@ function classifyEnglishGuardStream(s) {
   return "unknown";
 }
 
-// Pure ES5 O(n) fail-safe non-English keyword filter (keeps English, Original, Unknown, Dual-Audio, Japanese)
+// Pure ES5 O(n) filter; Spanish streams remain eligible and are ranked first.
 function applyEnglishAudioGuard(list) {
   if (!ENGLISH_AUDIO_ONLY || !list || !list.length) return list || [];
   try {
@@ -326,7 +352,7 @@ function normalizeLang(raw, strictUnknown) {
   var low = s.toLowerCase();
   if (/\b(en|eng|english)\b/.test(low)) return "English";
   if (/\b(ja|jpn|japanese)\b/.test(low)) return "Japanese";
-  if (/\b(es|spa|spanish)\b/.test(low)) return "Spanish";
+  if (/\b(es|esp|spa|spanish|español|espanol|castellano|castilian|latino|latina|latam)\b/.test(low)) return "Spanish";
   if (/\b(fr|fre|fra|french)\b/.test(low)) return "French";
   if (/\b(ko|kor|korean)\b/.test(low)) return "Korean";
   if (/\b(original)\b/.test(low)) return "Original";
@@ -657,15 +683,18 @@ function tryPunkflix(idStr, isTv, se, ep) {
     var tracks = Array.isArray(payload.audio) ? payload.audio : [];
     var hasEn = false;
     var hasHi = false;
+    var hasSpanish = false;
     var otherLang = "";
     for (var i = 0; i < tracks.length; i++) {
       var l = String((tracks[i] && tracks[i].language) || "").toLowerCase();
-      if (l === "en" || l === "eng" || l === "english") hasEn = true;
+      if (normalizeLang(l) === "Spanish") hasSpanish = true;
+      else if (l === "en" || l === "eng" || l === "english") hasEn = true;
       else if (l === "hi" || l === "hin" || l === "hindi") hasHi = true;
       else if (l && l !== "und" && !otherLang) otherLang = l;
     }
-    var lang = hasEn ? "English" : (hasHi ? "Hindi" : (otherLang ? normalizeLang(otherLang) : "Original"));
-    var srcLabel = (hasEn && hasHi) ? "Punkflix Dual" : "Punkflix";
+    var lang = hasSpanish ? (hasEn ? "Spanish Dual" : "Spanish") :
+      (hasEn ? "English" : (hasHi ? "Hindi" : (otherLang ? normalizeLang(otherLang) : "Original")));
+    var srcLabel = (hasEn && (hasHi || hasSpanish)) ? "Punkflix Dual" : "Punkflix";
 
     return [{
       source: srcLabel,
@@ -1083,9 +1112,12 @@ function providerTieRank(source) {
 function formatStreams(list) {
   var guarded = applyEnglishAudioGuard(list).slice();
   // Mirror addon v0.3.3 ranking:
-  // non-Japanese before Japanese -> higher resolution first -> per-resolution provider group
+  // Spanish first -> non-Japanese before Japanese -> higher resolution -> provider group
   // (4K: BC/M1/M2 > PF; 1080p: BC/M1/M2 > VR > PF) -> primary BeamCube before M1/M2 -> legacy tie-break.
   guarded.sort(function (a, b) {
+    var aSpanish = isSpanishAudio(a) ? 0 : 1;
+    var bSpanish = isSpanishAudio(b) ? 0 : 1;
+    if (aSpanish !== bSpanish) return aSpanish - bSpanish;
     var aJa = isJapaneseAudio(a) ? 1 : 0;
     var bJa = isJapaneseAudio(b) ? 1 : 0;
     if (aJa !== bJa) return aJa - bJa;
