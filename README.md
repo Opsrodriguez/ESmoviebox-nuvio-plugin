@@ -7,7 +7,13 @@ Runs directly on your device using your own residential IP — no terminal, no P
 
 > **Want Even Faster Speed?** For faster stream lookups, full HLS/subtitle header proxying, RAM + SQLite WAL caching, and 4K/Anime support, use the self-hosted companion Rust addon: **[curatorofficial09-commits/Hell-Fast-addon](https://github.com/curatorofficial09-commits/Hell-Fast-addon)** (one-command install).
 >
-> **Network Speed Note:** 4K and high-bitrate streams can be slow or buffer depending on your internet speed (author's test connection was **400 Mbps**). On slower networks, choose a **1080p** or **720p** stream instead.
+> **Network Speed Note:** Some movies or shows may not have 4K available depending on upstream sources. When 4K is available, high-bitrate streams can be slow or buffer depending on your internet speed (author's test connection was **400 Mbps**). On slower networks, choose a **1080p** or **720p** stream instead.
+
+## Demo (Real-Time Playback Speed)
+
+[![Hell-Fast Speed Demo](assets/demo-preview.gif)](assets/demo.mp4)
+
+> Click the preview above to watch the **[full HD demo video with audio (`assets/demo.mp4`)](assets/demo.mp4)** — showing real-time stream lookups and instant 4K/1080p playback in Nuvio.
 
 ## Plugin Install Link (for Nuvio)
 
